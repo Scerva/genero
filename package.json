@@ -1,0 +1,10 @@
+{
+  "name": "genero",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "node tools/build-data.mjs",
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  }
+}

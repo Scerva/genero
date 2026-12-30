@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genero: find the cheaper formula</title>
+<meta name="description" content="Photograph a skincare ingredients label and find a cheaper product with a similar formula.">
+<meta name="theme-color" content="#ffd91a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffd91a'/%3E%3Cpath d='M23 11.5A8 8 0 1 0 24 18h-7' fill='none' stroke='%23141414' stroke-width='4.5'/%3E%3C/svg%3E">
+<link rel="preload" href="vendor/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="pack">
+  <div class="wrap">
+    <h1>Genero</h1>
+    <p class="lede">Photograph the ingredients on a skincare box. Get the cheaper product with the closest formula.</p>
+    <div class="actions">
+      <label class="btn main"><input type="file" id="camera" accept="image/*" capture="environment">Take a photo</label>
+      <label class="btn"><input type="file" id="file" accept="image/*">Choose a photo</label>
+      <button class="btn quiet" id="type-open" type="button">Type a list</button>
+    </div>
+    <p class="fine">Photos are read on your device and never uploaded.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="typed" hidden>
+    <h2><label for="list">Ingredients</label></h2>
+    <p>Separate them with commas, in the order on the label.</p>
+    <textarea id="list" rows="7" spellcheck="false" autocapitalize="off"></textarea>
+    <div class="actions"><button class="btn main" id="match" type="button">Find matches</button><button class="btn" id="example" type="button">Use an example</button></div>
+  </section>
+
+  <section id="photo" hidden>
+    <div class="stage"><canvas id="view" aria-label="Your photo"></canvas><div id="crop" role="group" aria-label="Area being read"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+    <div class="under">
+      <p id="status" role="status"></p>
+      <progress id="bar" max="1" value="0"></progress>
+      <p class="fine">Drag the box so it covers only the ingredients, then read it again.</p>
+      <div class="actions"><button class="btn" id="again" type="button">Read again</button><button class="btn" id="turn" type="button">Turn photo</button></div>
+    </div>
+  </section>
+
+  <section id="results" hidden tabindex="-1"></section>
+</main>
+
+<footer class="wrap">
+  <p>Labels list ingredients in order but not in amounts, so two products with matching lists can still feel and work differently. Check the label yourself if you have an allergy. Prices were checked on the month shown and may have changed.</p>
+  <p id="about"></p>
+</footer>
+<noscript><p class="wrap">Genero needs JavaScript to read photos.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
