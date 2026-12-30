@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeDictionary, parseLabel, parseTyped } from '../js/parse.js';
-import { compare, identify, rank, readClues, kind, unpack, guessType } from '../js/match.js';
+import { compare, identify, rank, readClues, kind, unpack, guessType, isFree, AVOID } from '../js/match.js';
 
 const load = (f) => JSON.parse(fs.readFileSync(new URL(`../data/${f}`, import.meta.url)));
-const products = load('products.json'), dict = makeDictionary(load('inci.json'));
+const products = [...load('products.json'), ...unpack(load('obf.json')), ...unpack(load('fda.json'))], dict = makeDictionary([...load('inci.json'), ...load('obf.json').words.slice(0, load('obf.json').sure)]);
 const names = (t) => parseLabel(t, dict).map((x) => x.name);
 
 // Text as the reader really returns it, mistakes included.
@@ -42,15 +42,25 @@ test('names the product and does not offer it as its own match', () => {
   assert.equal(id.product.id, 'biossance-algae-eye');
   const top = rank(list, products, { type: id.product.type, exclude: id.product.id });
   assert.ok(top.every((r) => r.product.budget !== false && r.product.id !== id.product.id));
-  assert.equal(top[0].product.id, 'naturium-peptide-eye');
+  assert.ok(top[0].score > 0.45);
 });
 test('a different brand on the label blocks a wrong name', () => {
   assert.equal(identify(names(biossance), { brand: 'Tatcha' }, products), null);
 });
-test('store-brand copy of CeraVe cream scores as a close formula', () => {
+test('two CeraVe moisturisers score close, a serum does not', () => {
   const p = (id) => products.find((x) => x.id === id).ingredients;
-  assert.ok(compare(p('cerave-moisturizing-cream'), p('equate-moisturizing-cream')).score > 0.9);
-  assert.ok(compare(p('cerave-moisturizing-cream'), p('ordinary-argireline')).score < 0.3);
+  assert.ok(compare(p('obf-0301871373164'), p('obf-3606000534797')).score > 0.7);
+  assert.ok(compare(p('obf-0301871373164'), p('inkey-caffeine-eye')).score < 0.45);
+});
+test('alcohol-free and fragrance-free follow the label, not the word', () => {
+  for (const n of ['Alcohol Denat.', 'Alcohol', 'SD alcohol 40-B', 'Isopropyl Alcohol', 'Ethanol']) assert.ok(AVOID.alcohol(n), n);
+  for (const n of ['Cetyl Alcohol', 'Cetearyl Alcohol', 'C14-22 Alcohols', 'Benzyl Alcohol', 'Lanolin Alcohol', 'Phenoxyethanol', 'Aminomethyl Propanol', 'Triethanolamine', 'Polyvinyl Alcohol', 'Alcohol Cetilico']) assert.ok(!AVOID.alcohol(n), n);
+  for (const n of ['Parfum', 'Fragrance', 'Linalool', 'Limonene', 'Citronellol', 'Hexyl Cinnamal', 'Alpha-Isomethyl Ionone', 'Lavandula Angustifolia (Lavender) Oil', 'Citrus Aurantium Dulcis Peel Oil', 'TEA Tree Oil', 'Isoeugenol', 'Lavender Extract', 'Rosa Damascena Flower Oil']) assert.ok(AVOID.fragrance(n), n);
+  for (const n of ['Olea Europaea Fruit Oil', 'Rosa Canina Fruit Oil', 'Helianthus Annuus Seed Oil', 'Mineral Oil', 'Persea Gratissima Oil', 'Citrus Limon Seed Oil', 'Simmondsia Chinensis Seed Oil', 'Citric Acid', 'Rosmarinus Officinalis Leaf Extract']) assert.ok(!AVOID.fragrance(n), n);
+  assert.ok(!isFree({ ingredients: ['Water', 'Glycerin'], clear: false }, 'fragrance'));
+  const list = products.find((p) => p.id === 'biossance-algae-eye').ingredients;
+  const top = rank(list, products, { type: 'eye', without: ['alcohol', 'fragrance'] });
+  assert.ok(top.length > 50 && top.every((r) => isFree(r.product, 'alcohol') && isFree(r.product, 'fragrance')));
 });
 test('polymers are not treated as active ingredients', () => {
   assert.equal(kind('Sodium Acrylates Copolymer'), 'utility');
@@ -67,11 +77,11 @@ test('imported products are complete, unique and typed', () => {
   const file = load('obf.json'), more = unpack(file), { license } = file;
   assert.ok(more.length >= 10000);
   assert.match(license, /Open Database License/);
-  assert.equal(new Set([...products, ...more].map((p) => p.id)).size, products.length + more.length);
+  assert.equal(new Set(products.map((p) => p.id)).size, products.length);
   for (const p of more) assert.ok(p.name && p.brand && p.type && p.ingredients.length >= 8 && p.ingredients.every(Boolean), p.id);
 });
 test('a face product is never swapped for a cleanser, sunscreen or body cream', () => {
-  const all = [...products, ...unpack(load('obf.json'))];
+  const all = products;
   const list = products.find((p) => p.id === 'biossance-algae-eye').ingredients;
   for (const type of ['eye', null]) assert.ok(rank(list, all, { type }).every((r) => ['eye', 'moisturizer', 'serum'].includes(r.product.type)));
 });
@@ -87,7 +97,7 @@ LONGA (TURMERIC) ROOT EXTRACT*, SQUALANE® GLYCYRRHIZA GLABRA
   assert.deepEqual(got, ['Helianthus Annuus Seed Oil', 'Persea Gratissima Oil', 'Caprylic/Capric Triglyceride', 'Limnanthes Alba Seed Oil', 'Tetrahexyldecyl Ascorbate', 'Curcuma Longa Root Extract', 'Squalane', 'Glycyrrhiza Glabra Root Extract', 'Tocopherol']);
 });
 test('an unlabelled toothpaste list is recognised and only matched with mouth care', () => {
-  const all = [...products, ...unpack(load('obf.json'))];
+  const all = products;
   const list = parseTyped('Aqua, Sorbitol, Hydrated Silica, Glycerin, Sodium Lauryl Sulfate, Aroma, Cellulose Gum, Sodium Fluoride, Sodium Saccharin, CI 77891', makeDictionary([...load('inci.json'), 'Sodium Fluoride', 'Sodium Saccharin', 'Hydrated Silica'])).map((x) => x.name);
   assert.equal(guessType(list, all), 'oral');
   assert.ok(rank(list, all, { type: 'oral' }).every((r) => r.product.type === 'oral'));

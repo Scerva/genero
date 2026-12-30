@@ -13,6 +13,12 @@ const SAME = Object.fromEntries(Object.entries({
   'Ascorbic Acid': ['Vitamin C'],
   'Aloe Barbadensis Leaf Juice': ['Aloe Vera Leaf Juice'],
   Beeswax: ['Cera Alba'],
+  // Sunscreen filters have a US name and an ingredient-list name.
+  'Butyl Methoxydibenzoylmethane': ['Avobenzone'],
+  'Ethylhexyl Salicylate': ['Octisalate'],
+  'Ethylhexyl Methoxycinnamate': ['Octinoxate', 'Octyl Methoxycinnamate'],
+  'Benzophenone-3': ['Oxybenzone'],
+  'Phenylbenzimidazole Sulfonic Acid': ['Ensulizole'],
 }).flatMap(([to, from]) => from.map((f) => [key(f), key(to)])));
 // Thousands of lists repeat the same names, so each name is worked out once.
 const once = (fn) => { const seen = new Map(); return (s) => { let v = seen.get(s); if (v === undefined) { v = fn(s); seen.set(s, v); } return v; }; };
@@ -31,7 +37,7 @@ const FAMILIES = [
 ];
 const family = once((k) => FAMILIES.find(([re]) => re.test(k)) ?? null);
 
-const ACTIVE = /peptide|niacinamide|nicotinamide|retin(ol|al|yl)|retinoate|bakuchiol|ascorb|caffeine|ceramide|squalane|hyaluron|panthenol|salicylic|glycolicacid|lacticacid|mandelic|azelaic|tranexamic|kojic|arbutin|sodiumdna|\bdna|ferment|astaxanthin|ubiquinone|resveratrol|ferulic|centella|asiatic|madecass|allantoin|adenosine|dunaliella|phytonadione|collagen|zincoxide|titaniumdioxide|homosalate|octocrylene|avobenzone|octisalate|benzoylperoxide|sulfur|urea$|folicacid|glucosamine|epigallocatechin|bisabolol|colloidaloat|avenasativa/;
+const ACTIVE = /peptide|niacinamide|nicotinamide|retin(ol|al|yl)|retinoate|bakuchiol|ascorb|caffeine|ceramide|squalane|hyaluron|panthenol|salicylic|glycolicacid|lacticacid|mandelic|azelaic|tranexamic|kojic|arbutin|sodiumdna|\bdna|ferment|astaxanthin|ubiquinone|resveratrol|ferulic|centella|asiatic|madecass|allantoin|adenosine|dunaliella|phytonadione|collagen|zincoxide|titaniumdioxide|homosalate|octocrylene|butylmethoxydibenzoylmethane|ethylhexylsalicylate|ethylhexylmethoxycinnamate|benzophenone3|benzoylperoxide|sulfur|urea$|folicacid|glucosamine|epigallocatechin|bisabolol|colloidaloat|avenasativa/;
 const UTILITY = /^(phenoxyethanol|ethylhexylglycerin|chlorphenesin|caprylylglycol|hydroxyacetophenone|caprylhydroxamicacid|citricacid|sodiumcitrate|sodiumhydroxide|potassiumhydroxide|triethanolamine|tromethamine|sodiumchloride|sodiumbenzoate|potassiumsorbate|benzylalcohol|dehydroaceticacid|sodiumdehydroacetate|phenethylalcohol|phenylpropanol|hexyleneglycol|chlorhexidinedigluconate|sodiumgluconate|maltodextrin|parfum|silica|boronnitride|mannitol|glycol|12hexanediol|sodiumphytate|phyticacid)$|edta|disuccinate|paraben|carbomer|gum$|polymer|polysorbate|polyacryl|laureth|ceteareth|steareth|isoceteth|peg\d|cellulose|ironoxides|^ci\d/;
 
 export const kind = once((name) => {
@@ -156,16 +162,29 @@ export function guessType(ingredients, products) {
   return top && near.length >= 4 && top[1] / near.reduce((s, x) => s + x.l, 0) >= 0.6 ? top[0] : null;
 }
 
-// data/obf.json stores lists as positions in a shared word list.
-export const unpack = (f) => f.rows.map(([code, brand, name, type, tier, us, list]) => ({
-  id: `obf-${code}`, brand: f.brands[brand], name, type: f.types[type], budget: tier === null ? null : !!tier, us: !!us,
-  price: null, ml: null, url: null, community: true, source: `https://world.openbeautyfacts.org/product/${code}`, ingredients: list.map((i) => f.words[i]),
+// data/obf.json and data/fda.json store lists as positions in a shared word list.
+export const unpack = (f) => f.rows.map(([code, brand, name, type, tier, us, list, clear]) => ({
+  id: `${f.prefix}-${code}`, brand: f.brands[brand], name, type: f.types[type], budget: tier === null ? null : !!tier, us: !!us, clear: !!clear,
+  price: null, ml: null, url: null, from: f.prefix, source: f.link + code, ingredients: list.map((i) => f.words[i]),
 }));
 
-export function rank(ingredients, products, { type = null, exclude = null } = {}) {
+// Drying alcohols only. Fatty alcohols (cetyl, cetearyl) and preservatives (benzyl alcohol) are different things.
+const DRYING = /^alcohol(?! cet)\b|\b(alcohol denat|denatured alcohol|sd[- ]?alcohol|ethanol|ethyl alcohol|isopropyl alcohol|isopropanol|n?-?propyl alcohol|t-butyl alcohol|n-butyl alcohol|alcool(?! (benz|cet|st[eé]ar))|alkohol)\b/i;
+// Perfume, the scent components labels must name, and essential oils.
+const SCENT = /\b(lavand\w+|lavender|parfum|fragrance|perfume|aroma|flavou?r|profumo|fragancia|essential oils?|linalool|linalyl acetate|d?-?limonene|citral|citronellol|geraniol|geranyl acetate|i?s?o?eugenol|eugenyl acetate|coumarin|farnesol|benzyl (benzoate|salicylate|cinnamate)|cinnamal|cinnamaldehyde|cinnamyl alcohol|(hexyl|amyl) ?cinnamal(dehyde)?|amylcinnamyl alcohol|hydroxycitronellal|hydroxyisohexyl 3-cyclohexene carboxaldehyde|lyral|lilial|butylphenyl methylpropional|(alpha-)?(isomethyl )?ionone|anise alcohol|methyl 2-octynoate|evernia \w+|pinene|(beta-)?caryophyllene|terpin(eol|olene|ene)|carvone|camphor|menthol|vanillin|anethole|methyl salicylate|acetyl cedrene|hexamethylindanopyran|tetramethyl acetyloctahydronaphthalenes|ethylene brassylate|pentadecalactone|hexadecanolactone|trimethylbenzenepropanol|dimethyl phenethyl acetate|rose ketone\S*|damascenone|amyl salicylate|hexyl salicylate|citrus \w+( \w+)* (peel|fruit|flower|leaf)( extract| oil)?)\b/i;
+const FRAGRANT = /\b(citrus|lavandula|lavender|rosmarinus|rosemary|mentha|peppermint|spearmint|eucalyptus|melaleuca|tea tree|cananga|pelargonium|rosa damascena|rosa centifolia|rose|santalum|fusanus|cedrus|cedar|pogostemon|cymbopogon|lemongrass|salvia|sage|thymus|juniperus|cupressus|vetiveria|boswellia|commiphora|cinnamomum|eugenia|clove|foeniculum|ocimum|origanum|myrtus|abies|pinus|zingiber|litsea|jasminum|michelia|coriandrum|laurus|gaultheria|wintergreen|amyris|aniba|ormenis|anthemis|chamomilla|tanacetum|helichrysum|illicium|lippia|orange|lemon|bergamot|mandarin|grapefruit|myroxylon|vanilla)\b.*\boil\b/i;
+export const AVOID = {
+  alcohol: (n) => DRYING.test(n),
+  fragrance: (n) => SCENT.test(n) || (FRAGRANT.test(n) && !/\b(seed|canina) oil\b/i.test(n)),
+};
+// Free of something only if the whole list was read with confidence and nothing on it counts.
+export const isFree = (p, what) => p.clear !== false && !p.ingredients.some(AVOID[what]);
+
+export function rank(ingredients, products, { type = null, exclude = null, without = [] } = {}) {
   return products
     // `budget` is true, false or null: null means nobody has checked, so it may still be offered.
     .filter((p) => p.budget !== false && p.id !== exclude)
+    .filter((p) => without.every((w) => isFree(p, w)))
     // Only face creams, eye creams and serums stand in for each other. Every other type has its own job.
     .filter((p) => swappable(type, p.type))
     .map((product) => {

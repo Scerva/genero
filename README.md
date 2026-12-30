@@ -19,7 +19,7 @@ The score is 65% "how much of your formula does this product cover" and 35% "how
 
 ## Add a product
 
-Add two lines to `tools/products.txt` (details, then ingredients in label order) and run `npm run data`. Products marked `budget` can be suggested. Products marked `premium` are only used to name what was photographed.
+Add two lines to `tools/products.txt` (details, then ingredients in label order) and run `npm run data`. Only add lists from labels you hold or from sources whose terms allow it. Many shops and brands ban automated collection. Products marked `budget` can be suggested. Products marked `premium` are only used to name what was photographed.
 
 ## Refresh the Open Beauty Facts products
 
@@ -29,6 +29,19 @@ node tools/import-obf.mjs /tmp/obf.csv.gz   # about a minute, writes data/obf.js
 ```
 
 The importer keeps an entry only if it has a brand, a recognisable product type and at least 8 ingredients, 80% of which it can read. It drops near-identical formulas from the same brand. The lists at the top of `tools/import-obf.mjs` say which brands count as cheaper or premium. Brands on neither list can still be suggested, and the page says their price level is unchecked. These entries have no price.
+
+## Refresh the FDA labels
+
+```
+node tools/fetch-fda.mjs /tmp/fda.json
+node tools/import-fda.mjs /tmp/fda.json   # writes data/fda.json; run it after import-obf.mjs
+```
+
+These are US over-the-counter products: sunscreens, acne and eczema care. Lists sorted from A to Z are dropped, because their order says nothing about amounts.
+
+## Alcohol-free and fragrance-free
+
+`AVOID` in `js/match.js` holds the rules. Alcohol-free rules out drying alcohols (alcohol denat., ethanol, isopropyl alcohol) but not fatty alcohols such as cetyl alcohol. Fragrance-free rules out parfum, named scent components and essential oils. A product passes only if its whole list could be read.
 
 ## Run and test
 
@@ -41,4 +54,4 @@ npm test
 
 `data/obf.json` is derived from [Open Beauty Facts](https://world.openbeautyfacts.org) and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
-Ingredient lists come from brand and store pages, SkinSort, and label photos. Each product's source is in `data/products.json`. Most ingredient names come from [behoss/skincare-ingredients](https://github.com/behoss/skincare-ingredients) (MIT, Copyright (c) 2026 Bez). Licenses for Tesseract.js and the Jost font are in `vendor/`.
+`data/fda.json` is derived from [openFDA](https://open.fda.gov) and is in the public domain (CC0). The few hand-kept lists come from label photos and brand pages; each product's source is in `data/products.json`. Most ingredient names come from [behoss/skincare-ingredients](https://github.com/behoss/skincare-ingredients) (MIT, Copyright (c) 2026 Bez). Licenses for Tesseract.js and the Jost font are in `vendor/`.

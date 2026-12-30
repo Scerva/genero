@@ -11,10 +11,10 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 const get = (f) => fetch(new URL(`../data/${f}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
-const data = Promise.all([get('products.json'), get('obf.json'), get('inci.json')]).then(([checked, obf, names]) => {
-  const products = [...checked, ...unpack(obf)];
-  $('about').replaceChildren(`Compares against ${products.length.toLocaleString('en-US')} products. Most entries come from `, out('https://world.openbeautyfacts.org', 'Open Beauty Facts'), ', a public database anyone can edit, under the ', out('https://opendatacommons.org/licenses/odbl/1-0/', 'Open Database License'), '.');
-  return { products, dict: makeDictionary([...names, ...obf.words.slice(0, obf.sure)]) };
+const data = Promise.all([get('products.json'), get('obf.json'), get('fda.json'), get('inci.json')]).then(([checked, obf, fda, names]) => {
+  const products = [...checked, ...unpack(obf), ...unpack(fda)];
+  $('about').replaceChildren(`Compares against ${products.length.toLocaleString('en-US')} products. Most entries come from `, out('https://world.openbeautyfacts.org', 'Open Beauty Facts'), ', a public database anyone can edit, under the ', out('https://opendatacommons.org/licenses/odbl/1-0/', 'Open Database License'), '. US sunscreen and acne labels come from the ', out('https://open.fda.gov', 'FDA'), '.');
+  return { products, dict: makeDictionary([...names, ...obf.words.slice(0, obf.sure), ...fda.words.slice(0, fda.sure)]) };
 });
 data.catch(() => { $('about').textContent = 'The product list did not load. Refresh the page to try again.'; });
 
@@ -105,13 +105,34 @@ async function read() {
 
 function showMessage(text) { $('results').replaceChildren(el('p', {}, text)); $('results').hidden = false; }
 
+/* Alcohol-free and fragrance-free switches: one set in the header, one above the matches. */
+const NEED = { alcohol: 'Alcohol-free', fragrance: 'Fragrance-free' };
+const MEANS = { alcohol: 'drying alcohol', fragrance: 'fragrance' };
+const store = { get: () => { try { return JSON.parse(localStorage.getItem('need')) ?? []; } catch { return []; } }, set: (v) => { try { localStorage.setItem('need', JSON.stringify(v)); } catch { /* private tab */ } } };
+let without = store.get().filter((w) => w in NEED), again = null;
+const switches = () => Object.entries(NEED).map(([w, text]) => {
+  const box = el('input', { type: 'checkbox', checked: without.includes(w) });
+  box.setAttribute('role', 'switch'); box.dataset.w = w;
+  box.addEventListener('change', async () => {
+    without = Object.keys(NEED).filter((x) => (x === w ? box.checked : without.includes(x)));
+    store.set(without);
+    const inResults = $('results').contains(box);
+    document.querySelectorAll('.need input').forEach((b) => { b.checked = without.includes(b.dataset.w); });
+    sample();
+    if (again && !$('results').hidden) { await again(); if (inResults) $('results').querySelector(`[data-w=${w}]`)?.focus({ preventScroll: true }); }
+  });
+  return el('label', {}, box, text);
+});
+document.querySelector('[data-need]').append(...switches());
+
 /* Results */
-async function show(items, labelText = '', chosen = null) {
+async function show(items, labelText = '', chosen = null, stay = false) {
+  again = () => show(items, labelText, chosen, true);
   const { products } = await data;
   const names = items.map((i) => i.name), clues = readClues(labelText);
   const found = identify(names, clues, products), mine = found?.product ?? null;
   const type = chosen ?? mine?.type ?? clues.type ?? guessType(names, products);
-  const ranked = rank(names, products, { type, exclude: mine?.id }).slice(0, 5);
+  const ranked = rank(names, products, { type, exclude: mine?.id, without }).slice(0, 5);
   const best = ranked[0], strong = best && best.score >= 0.45;
   if (!strong) ranked.length = Math.min(3, ranked.length);
   const doubts = items.filter((i) => !i.sure).length;
@@ -140,12 +161,14 @@ async function show(items, labelText = '', chosen = null) {
 
   const why = [...new Set(best?.missing.filter((r) => r.kind === 'active').map((r) => r.name) ?? [])];
   const hunt = shop(`${type ? TYPE[type] : 'skincare'} ${names.filter((n) => best?.sourceRows.find((r) => r.name === n)?.kind === 'active').slice(0, 4).join(' ')}`);
-  const note = !strong && el('div', { cls: 'note' }, el('p', {}, 'None of the products in the list is a real match for this formula. The nearest ones are below, but they share little beyond the basics', why.length ? `, and the first lacks ${why.slice(0, 3).join(', ')}` : '', '. ', out(hunt, 'Search shops for its key ingredients')));
+  const note = !best ? el('div', { cls: 'note' }, el('p', {}, `No ${type ? TYPE[type] : 'product'} in the list is confirmed ${without.map((w) => NEED[w].toLowerCase()).join(' and ')}. Turn a switch off to see more.`)) : !strong && el('div', { cls: 'note' }, el('p', {}, 'None of the products in the list is a real match for this formula. The nearest ones are below, but they share little beyond the basics', why.length ? `, and the first lacks ${why.slice(0, 3).join(', ')}` : '', '. ', out(hunt, 'Search shops for its key ingredients')));
   const cheapAlready = mine?.budget && el('div', { cls: 'note' }, el('p', {}, `This is already a budget product${mine.price ? ` at ${money(mine.price)}` : ''}, so a cheaper match may not exist.`));
 
-  $('results').replaceChildren(yours, el('h2', {}, !strong ? 'Nearest formulas' : ranked.every((r) => r.product.budget) ? 'Closest formulas from cheaper brands' : 'Closest formulas'), cheapAlready || '', note || '',
+  const need = el('fieldset', { cls: 'need' }, el('legend', {}, 'Only show matches that are'), switches());
+  $('results').replaceChildren(yours, el('h2', {}, !strong ? 'Nearest formulas' : ranked.every((r) => r.product.budget) ? 'Closest formulas from cheaper brands' : 'Closest formulas'), need, cheapAlready || '', note || '',
     ...ranked.map((r, i) => card(r, mine, i === 0 && strong, type)));
   $('results').hidden = false;
+  if (stay) return;
   $('results').focus({ preventScroll: true });
   $('results').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
@@ -179,8 +202,9 @@ function card(r, mine, best, type) {
       el('div', {}, el('p', { cls: 'brand' }, p.brand), el('h3', {}, p.name),
         type && p.type !== type ? el('p', {}, `This is ${p.type === 'eye' ? 'an' : 'a'} ${TYPE[p.type]}, not ${type === 'eye' ? 'an' : 'a'} ${TYPE[type]}.`) : null),
       el('div', {}, el('p', { cls: 'cost' }, p.price ? `${money(p.price)}${p.ml ? ` for ${p.ml} ml` : ''} ` : 'Price not checked', saving && el('span', { cls: 'save' }, saving)),
+        without.length ? el('p', { cls: 'free' }, `Lists no ${without.map((w) => MEANS[w]).join(' or ')}`) : null,
         p.price ? el('p', { cls: 'fine' }, `Checked ${month(p.checked)}`) : null,
-        p.community ? el('p', { cls: 'fine' }, `Listed by shoppers on Open Beauty Facts, so check the box.${p.us ? '' : ' It may not be sold in the US.'}${p.budget === null ? ' We have not checked whether this brand costs less.' : ''}`) : null),
+        p.from ? el('p', { cls: 'fine' }, `${p.from === 'fda' ? 'From the US label filed with the FDA.' : `Listed by shoppers on Open Beauty Facts, so check the box.${p.us ? '' : ' It may not be sold in the US.'}`}${p.budget === null ? ' We have not checked whether this brand costs less.' : ''}`) : null),
       el('p', { cls: 'actions' }, p.url ? out(p.url, `See it at ${p.store}`, best ? 'btn main' : 'btn') : null, out(shop(short(p)), p.url ? 'Compare shops' : 'Find it in shops', 'btn')),
       el('dl', { cls: 'facts' },
         key.length ? fact('Shares these key ingredients', listed(key)) : null,
@@ -194,11 +218,12 @@ function card(r, mine, best, type) {
 }
 
 // The front page shows one real result, so people know what to expect.
-data.then(({ products }) => {
+const sample = () => data.then(({ products }) => {
   const mine = products.find((p) => p.id === 'biossance-algae-eye');
-  const top = mine && rank(mine.ingredients, products, { type: mine.type, exclude: mine.id })[0];
+  const top = mine && rank(mine.ingredients, products, { type: mine.type, exclude: mine.id, without })[0];
   if (top) $('demo').replaceChildren(card(top, mine, true, mine.type));
 }).catch(() => {});
+sample();
 
 /* Inputs */
 for (const id of ['camera', 'file']) {
