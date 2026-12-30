@@ -49,8 +49,8 @@ test('a different brand on the label blocks a wrong name', () => {
 });
 test('two CeraVe moisturisers score close, a serum does not', () => {
   const p = (id) => products.find((x) => x.id === id).ingredients;
-  assert.ok(compare(p('obf-0301871373164'), p('obf-3606000534797')).score > 0.7);
-  assert.ok(compare(p('obf-0301871373164'), p('inkey-caffeine-eye')).score < 0.45);
+  assert.ok(compare(p('cerave-moisturizing-cream'), p('obf-3606000534797')).score > 0.7);
+  assert.ok(compare(p('cerave-moisturizing-cream'), p('inkey-caffeine-eye')).score < 0.45);
 });
 test('alcohol-free and fragrance-free follow the label, not the word', () => {
   for (const n of ['Alcohol Denat.', 'Alcohol', 'SD alcohol 40-B', 'Isopropyl Alcohol', 'Ethanol']) assert.ok(AVOID.alcohol(n), n);
