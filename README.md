@@ -30,4 +30,4 @@ npm test
 
 ## Sources
 
-Ingredient lists come from brand and store pages, SkinSort, and label photos. Each product's source is in `data/products.json`. Most ingredient names come from [behoss/skincare-ingredients](https://github.com/behoss/skincare-ingredients) (MIT, Copyright (c) 2026 Bez). Licenses for Tesseract.js and the Archivo font are in `vendor/`.
+Ingredient lists come from brand and store pages, SkinSort, and label photos. Each product's source is in `data/products.json`. Most ingredient names come from [behoss/skincare-ingredients](https://github.com/behoss/skincare-ingredients) (MIT, Copyright (c) 2026 Bez). Licenses for Tesseract.js and the Jost font are in `vendor/`.

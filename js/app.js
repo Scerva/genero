@@ -63,7 +63,7 @@ const painted = () => new Promise((r) => requestAnimationFrame(() => setTimeout(
 async function openPhoto(file) {
   if (!file) return;
   job++;
-  $('typed').hidden = true; $('results').hidden = true; $('photo').hidden = false;
+  $('typed').hidden = true; $('results').hidden = true; $('home').hidden = true; $('photo').hidden = false;
   try { photo = await loadPhoto(file); } catch {
     photo = null; $('photo').hidden = true; $('typed').hidden = false;
     showMessage('That file could not be opened as a photo. Try a JPEG or PNG, or type the ingredients instead.');
@@ -146,34 +146,54 @@ async function show(items, labelText = '') {
   $('results').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
+const short = (p) => `${p.brand.replace(/ \(.*/, '')} ${p.name}`;
+
+// One slab per ingredient. Slabs found in both products are full height.
+function strips(r, mineLabel) {
+  const strip = (rows, cls) => el('div', { cls: `strip ${cls}` }, rows.map((x) => el('i', { cls: `${x.kind}${x.credit === 1 ? ' both' : ''}`, title: x.name })));
+  const box = el('div', { cls: 'strips' }, el('p', {}, mineLabel), strip(r.sourceRows, ''), strip(r.candidateRows, 'under-one'), el('p', {}, short(r.product)));
+  const both = r.shared.length;
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', `${both} of ${r.sourceRows.length} ingredients are in both products.`);
+  return box;
+}
+const legend = () => el('p', { cls: 'key' }, el('span', { cls: 'active' }, 'Key ingredient'), el('span', { cls: 'base' }, 'Base'), el('span', {}, 'Preservatives and texture'), el('span', { cls: 'both' }, 'Tall: in both'));
+
 function card(r, mine, best, type) {
-  const p = r.product, pct = Math.round(r.score * 100), full = `${p.brand.replace(/ \(.*/, '')} ${p.name}`;
+  const p = r.product, pct = Math.round(r.score * 100);
   const a = unitPrice(p), b = unitPrice(mine);
-  const saving = a && b ? (a < b * 0.97 ? `${Math.round((1 - a / b) * 100)}% less per ml` : a > b * 1.03 ? 'costs more per ml than yours' : 'about the same per ml') : null;
+  const saving = a && b ? (a < b * 0.97 ? `${Math.round((1 - a / b) * 100)}% less per ml` : a > b * 1.03 ? 'Costs more per ml' : 'Same price per ml') : null;
   const act = (x) => x.kind === 'active', key = r.shared.filter(act), near = r.similar.filter(act), gone = r.missing.filter(act);
   const other = r.missing.filter((x) => x.kind === 'base');
   const fact = (t, d) => el('div', {}, el('dt', {}, t), el('dd', {}, d));
-  const meter = el('div', { cls: 'meter' }, el('i')); meter.firstChild.style.width = `${pct}%`; meter.setAttribute('aria-hidden', 'true');
   const rows = r.sourceRows.map((x) => el('tr', {}, el('td', {}, x.name), x.credit === 1 ? el('td', {}, 'Yes') : x.credit ? el('td', {}, `Similar: ${x.via}`) : el('td', { cls: 'no' }, 'No')));
   return el('article', { cls: best ? 'match best' : 'match' },
-    el('div', {},
-      el('p', { cls: 'brand' }, p.brand), el('h3', {}, p.name),
-      type && p.type !== type ? el('p', {}, `This is a ${TYPE[p.type]}, not ${type === 'eye' ? 'an' : 'a'} ${TYPE[type]}.`) : null,
-      el('p', { cls: 'cost' }, p.price ? `${money(p.price)}${p.ml ? ` for ${p.ml} ml` : ''}` : 'Price not checked', saving ? `, ${saving}` : ''),
-      p.price ? el('p', { cls: 'fine' }, `Checked ${month(p.checked)}`) : null,
-      el('p', { cls: 'actions', style: 'margin-top:.8rem' }, p.url ? out(p.url, `See it at ${p.store}`, best ? 'btn main' : 'btn') : null, out(shop(full), p.url ? 'Compare shops' : 'Find it in shops', p.url ? 'btn quiet' : 'btn'))),
-    el('div', {},
-      el('div', { cls: 'score' }, el('p', {}, el('b', {}, `${pct}%`), ` ${verdict(r.score).toLowerCase()}`), meter),
-      el('dl', { cls: 'facts', style: 'margin-top:.8rem' },
+    el('div', { cls: 'panel' },
+      el('p', { cls: 'score' }, el('b', {}, `${pct}%`), verdict(r.score).toLowerCase()),
+      strips(r, mine ? short(mine) : 'Your product'), best && legend()),
+    el('div', { cls: 'body' },
+      el('div', {}, el('p', { cls: 'brand' }, p.brand), el('h3', {}, p.name),
+        type && p.type !== type ? el('p', {}, `This is a ${TYPE[p.type]}, not ${type === 'eye' ? 'an' : 'a'} ${TYPE[type]}.`) : null),
+      el('div', {}, el('p', { cls: 'cost' }, p.price ? `${money(p.price)}${p.ml ? ` for ${p.ml} ml` : ''} ` : 'Price not checked', saving && el('span', { cls: 'save' }, saving)),
+        p.price ? el('p', { cls: 'fine' }, `Checked ${month(p.checked)}`) : null),
+      el('p', { cls: 'actions' }, p.url ? out(p.url, `See it at ${p.store}`, best ? 'btn main' : 'btn') : null, out(shop(short(p)), p.url ? 'Compare shops' : 'Find it in shops', 'btn')),
+      el('dl', { cls: 'facts' },
         key.length ? fact('Shares these key ingredients', listed(key)) : null,
         near.length ? fact('Has a related ingredient, not the same one', near.slice(0, 4).map((x) => `${x.via} instead of ${x.name}`).join('; ')) : null,
         gone.length ? fact('Lacks these key ingredients', listed(gone)) : null,
-        !gone.length && other.length ? fact('Lacks', listed(other, 4)) : null)),
-    el('details', {}, el('summary', {}, 'Compare every ingredient'),
-      el('div', { cls: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'In yours'), el('th', {}, `In ${full}`))), el('tbody', {}, rows))),
-      r.extra.length ? el('p', { cls: 'fine', style: 'margin-top:.7rem' }, `Only in ${full}: ${r.extra.map((x) => x.name).join(', ')}.`) : null,
-      /^http/.test(p.source) ? el('p', { cls: 'fine' }, out(p.source, 'Where this ingredient list came from')) : null));
+        !gone.length && other.length ? fact('Lacks', listed(other, 4)) : null),
+      el('details', {}, el('summary', {}, 'Compare every ingredient'),
+        el('div', { cls: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'In yours'), el('th', {}, `In ${short(p)}`))), el('tbody', {}, rows))),
+        r.extra.length ? el('p', { cls: 'fine', style: 'margin-top:.7rem' }, `Only in ${short(p)}: ${r.extra.map((x) => x.name).join(', ')}.`) : null,
+        /^http/.test(p.source) ? el('p', { cls: 'fine' }, out(p.source, 'Where this ingredient list came from')) : null)));
 }
+
+// The front page shows one real result, so people know what to expect.
+data.then(({ products }) => {
+  const mine = products.find((p) => p.id === 'biossance-algae-eye');
+  const top = mine && rank(mine.ingredients, products, { type: mine.type, exclude: mine.id })[0];
+  if (top) $('demo').replaceChildren(card(top, mine, true, mine.type));
+}).catch(() => {});
 
 /* Inputs */
 for (const id of ['camera', 'file']) {
@@ -182,8 +202,7 @@ for (const id of ['camera', 'file']) {
 }
 $('again').addEventListener('click', read);
 $('turn').addEventListener('click', () => { photo = quarterTurn(photo); box = findText(photo); drawPhoto(); read(); });
-$('type-open').addEventListener('click', () => { job++; $('photo').hidden = true; $('results').hidden = true; $('typed').hidden = false; $('list').focus(); });
-$('example').addEventListener('click', () => { $('list').value = 'Water, Caprylic/Capric Triglyceride, Squalane, Glycerin, Sorbitan Olivate, Cetearyl Olivate, Jojoba Esters, Glyceryl Stearate SE, Cetyl Palmitate, Phenoxyethanol, Panthenol, Tocopherol, Sodium Hyaluronate, Dunaliella Salina Extract, Astaxanthin, Palmitoyl Tripeptide-5'; $('match').click(); });
+$('type-open').addEventListener('click', () => { job++; $('home').hidden = true; $('photo').hidden = true; $('results').hidden = true; $('typed').hidden = false; $('list').focus(); });
 $('match').addEventListener('click', async () => {
   const { dict } = await data, items = parseTyped($('list').value, dict);
   if (items.length < 3) return showMessage('Enter at least three ingredients, separated by commas.');

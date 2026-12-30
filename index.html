@@ -5,31 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Genero: find the cheaper formula</title>
 <meta name="description" content="Photograph a skincare ingredients label and find a cheaper product with a similar formula.">
-<meta name="theme-color" content="#ffd91a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffd91a'/%3E%3Cpath d='M23 11.5A8 8 0 1 0 24 18h-7' fill='none' stroke='%23141414' stroke-width='4.5'/%3E%3C/svg%3E">
-<link rel="preload" href="vendor/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#fdf0f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23fdf0f2'/%3E%3Cg fill='%23f3b6c6'%3E%3Crect x='6' y='7' width='4' height='18' rx='1'/%3E%3Crect x='22' y='7' width='4' height='18' rx='1'/%3E%3C/g%3E%3Crect x='11.5' y='7' width='4' height='8' rx='1' fill='%23b9d6ee'/%3E%3Crect x='16.5' y='17' width='4' height='8' rx='1' fill='%23dcd3ea'/%3E%3C/svg%3E">
+<link rel="preload" href="vendor/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header class="pack">
-  <div class="wrap">
-    <h1>Genero</h1>
+<header class="top wrap">
+    <h1><b>gen</b>ero</h1>
     <p class="lede">Photograph the ingredients on a skincare box. Get the cheaper product with the closest formula.</p>
     <div class="actions">
       <label class="btn main"><input type="file" id="camera" accept="image/*" capture="environment">Take a photo</label>
       <label class="btn"><input type="file" id="file" accept="image/*">Choose a photo</label>
-      <button class="btn quiet" id="type-open" type="button">Type a list</button>
+      <button class="btn" id="type-open" type="button">Type a list</button>
     </div>
     <p class="fine">Photos are read on your device and never uploaded.</p>
-  </div>
 </header>
 
 <main class="wrap">
+  <section id="home">
+    <h2>What a match looks like</h2>
+    <div id="demo"></div>
+  </section>
+
   <section id="typed" hidden>
     <h2><label for="list">Ingredients</label></h2>
     <p>Separate them with commas, in the order on the label.</p>
     <textarea id="list" rows="7" spellcheck="false" autocapitalize="off"></textarea>
-    <div class="actions"><button class="btn main" id="match" type="button">Find matches</button><button class="btn" id="example" type="button">Use an example</button></div>
+    <div class="actions"><button class="btn main" id="match" type="button">Find matches</button></div>
   </section>
 
   <section id="photo" hidden>
