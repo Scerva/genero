@@ -3,7 +3,7 @@
   --ink: #33272f; --soft: #6d5d68; --line: #ece4ea; --paper: #fff;
   --rose: #a83e66; --rose-deep: #8d2f53;
   --blush: #fdf0f2; --petal: #f3b6c6; --sky: #b9d6ee; --lilac: #dcd3ea; --mint: #e6f4ec; --mint-ink: #28684a; --butter: #fdf5df;
-  --gap: 1.25rem; color-scheme: light;
+  --gap: 1.25rem; color-scheme: light only;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

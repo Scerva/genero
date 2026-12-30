@@ -74,3 +74,14 @@ test('a face product is never swapped for a cleanser, sunscreen or body cream', 
   const list = products.find((p) => p.id === 'biossance-algae-eye').ingredients;
   for (const type of ['eye', null]) assert.ok(rank(list, all, { type }).every((r) => ['eye', 'moisturizer', 'serum'].includes(r.product.type)));
 });
+test('stars after names do not end the list, even when the comma is lost', () => {
+  const got = names(`Ingredients: HELIANTHUS ANNUUS (SUNFLOWER)
+SEED OIL* PERSEA GRATISSIMA (AVOCADO) OiL*,
+CAPRYUIC/CAPRIC TRIGLYCERIDE®*, UMNANTHES
+ALEA (MEADOWFOAM) SEED OIL,
+TETRAHEXYLDECYL ASCORBATE* CURCUMA
+LONGA (TURMERIC) ROOT EXTRACT*, SQUALANE® GLYCYRRHIZA GLABRA
+(LICORICE) ROOT EXTRACT®, TOCOPHEROL
+* Plant-Based / A base de plantes`);
+  assert.deepEqual(got, ['Helianthus Annuus Seed Oil', 'Persea Gratissima Oil', 'Caprylic/Capric Triglyceride', 'Limnanthes Alba Seed Oil', 'Tetrahexyldecyl Ascorbate', 'Curcuma Longa Root Extract', 'Squalane', 'Glycyrrhiza Glabra Root Extract', 'Tocopherol']);
+});

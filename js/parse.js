@@ -22,6 +22,8 @@ function distance(a, b, limit) {
 export function makeDictionary(names) {
   const entries = [...new Map(names.map((n) => [key(n), n])).entries()]
     .filter(([k]) => k.length > 1).map(([k, name]) => ({ k, name, g: bigrams(k) }));
+  const sizes = new Map();
+  for (const e of entries) sizes.set(e.k.length, [...(sizes.get(e.k.length) ?? []), e]);
   const exact = new Map(entries.map((e) => [e.k, e.name]));
   const digits = (s) => s.replace(/\D/g, '');
   const cache = new Map();
@@ -37,10 +39,9 @@ export function makeDictionary(names) {
     if (k.length >= 5) {
       const limit = Math.floor(k.length * 0.26), g = bigrams(k);
       let best = limit + 1, tie = false;
-      for (const e of entries) {
-        if (Math.abs(e.k.length - k.length) > limit) continue;
+      for (let n = k.length - limit; n <= k.length + limit; n++) for (const e of sizes.get(n) ?? []) {
         let common = 0;
-        for (const [x, n] of g) common += Math.min(n, e.g.get(x) ?? 0);
+        for (const [x, c] of g) common += Math.min(c, e.g.get(x) ?? 0);
         if (common * 2 < (k.length + e.k.length - 2) * 0.42) continue;
         const d = distance(k, e.k, limit);
         if (d < best) { best = d; hit = { name: e.name, sure: d <= Math.max(1, k.length * 0.12), k: e.k }; tie = false; } else if (d === best && hit) tie = true;
@@ -55,7 +56,7 @@ export function makeDictionary(names) {
 }
 
 const START = /[il1|]ngr[eéè]d[il1]?[eéè]n[tf]s?\s*(?:[\/|]\s*[il1]ngr[eéè]d[il1]?[eéè]n[tf]s?)?\s*[:.;]?|\bINCI\b\s*:?|composition\s*:/i;
-const STOP = /\bcaution\b|\bwarnings?\b|\battention\b|\bavertissement|made in\b|fabriqu[eé]|\bdist\.?\s*(by|:)|distributed by|\*\s*[a-z]|\bEN\s*:|\bFR\s*:|\b\w+\.com\b|external use|usage externe|directions\s*:|how to use|avoid eye|patent info|crema (contorno|de ojos|para)|augencreme|\bnet wt|©/i;
+const STOP = /\bcaution\b|\bwarnings?\b|\battention\b|\bavertissement|made in\b|fabriqu[eé]|\bdist\.?\s*(by|:)|distributed by|(?:^|[\n.;])\s*\*+\s*:?\s*[a-z]|\*+\s*:?\s*(?:organic|certified|from|plant|natural|sugarcane|upcycled|ingredient|issu|produit|biolog|aus)|\bEN\s*:|\bFR\s*:|\b\w+\.com\b|external use|usage externe|directions\s*:|how to use|avoid eye|patent info|crema (contorno|de ojos|para)|augencreme|\bnet wt|©/i;
 
 const tidy = (t) => t.replace(/^[\s.,;:*•·+"'“”‘’|_~\-=]+|[\s.,;:*•·+"'“”‘’|_~\-=]+$/g, '').replace(/\s+/g, ' ');
 const titled = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s\/\-(])([a-z])/g, (_, a, b) => a + b.toUpperCase()) : s);
@@ -68,6 +69,9 @@ export function parseLabel(text, dict) {
     // "TRIPEP-\nTIDE" is one word; "Coco-\nGlucoside" keeps its hyphen. key() ignores hyphens either way.
     return a + (/[A-Z][a-z]/.test(all.slice(i + m.length, i + m.length + 2)) ? '-' : '');
   });
+  // Many labels mark names with a star ("SEED OIL*, SQUALANE*"). The comma after it is easy to
+  // misread, so a mark stuck to the end of a name counts as a comma, not as the start of a footnote.
+  t = t.replace(/([A-Za-z)\d])[*®†‡§°^¹²³]+[ \t]*["'’]?(?=[,\s]|[A-Za-z(]|$)/g, '$1, ');
   const stop = t.match(STOP);
   if (stop && stop.index > 15) t = t.slice(0, stop.index);
   t = t.replace(/\s*\n\s*/g, ' ').replace(/\b1\s*[.,]?\s*2\s*-?\s*(?=hexanediol)/gi, '1;2-');
