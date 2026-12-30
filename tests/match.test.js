@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeDictionary, parseLabel, parseTyped } from '../js/parse.js';
-import { compare, identify, rank, readClues, kind } from '../js/match.js';
+import { compare, identify, rank, readClues, kind, unpack, guessType } from '../js/match.js';
 
 const load = (f) => JSON.parse(fs.readFileSync(new URL(`../data/${f}`, import.meta.url)));
 const products = load('products.json'), dict = makeDictionary(load('inci.json'));
@@ -41,7 +41,7 @@ test('names the product and does not offer it as its own match', () => {
   const list = names(biossance), id = identify(list, readClues(biossance), products);
   assert.equal(id.product.id, 'biossance-algae-eye');
   const top = rank(list, products, { type: id.product.type, exclude: id.product.id });
-  assert.ok(top.every((r) => r.product.budget && r.product.id !== id.product.id));
+  assert.ok(top.every((r) => r.product.budget !== false && r.product.id !== id.product.id));
   assert.equal(top[0].product.id, 'naturium-peptide-eye');
 });
 test('a different brand on the label blocks a wrong name', () => {
@@ -64,13 +64,14 @@ test('every product has a usable list and https links', () => {
 });
 
 test('imported products are complete, unique and typed', () => {
-  const { products: more, license } = load('obf.json');
+  const file = load('obf.json'), more = unpack(file), { license } = file;
+  assert.ok(more.length >= 10000);
   assert.match(license, /Open Database License/);
   assert.equal(new Set([...products, ...more].map((p) => p.id)).size, products.length + more.length);
-  for (const p of more) assert.ok(p.name && p.brand && p.type && p.ingredients.length >= 8, p.id);
+  for (const p of more) assert.ok(p.name && p.brand && p.type && p.ingredients.length >= 8 && p.ingredients.every(Boolean), p.id);
 });
 test('a face product is never swapped for a cleanser, sunscreen or body cream', () => {
-  const all = [...products, ...load('obf.json').products];
+  const all = [...products, ...unpack(load('obf.json'))];
   const list = products.find((p) => p.id === 'biossance-algae-eye').ingredients;
   for (const type of ['eye', null]) assert.ok(rank(list, all, { type }).every((r) => ['eye', 'moisturizer', 'serum'].includes(r.product.type)));
 });
@@ -84,4 +85,10 @@ LONGA (TURMERIC) ROOT EXTRACT*, SQUALANE® GLYCYRRHIZA GLABRA
 (LICORICE) ROOT EXTRACT®, TOCOPHEROL
 * Plant-Based / A base de plantes`);
   assert.deepEqual(got, ['Helianthus Annuus Seed Oil', 'Persea Gratissima Oil', 'Caprylic/Capric Triglyceride', 'Limnanthes Alba Seed Oil', 'Tetrahexyldecyl Ascorbate', 'Curcuma Longa Root Extract', 'Squalane', 'Glycyrrhiza Glabra Root Extract', 'Tocopherol']);
+});
+test('an unlabelled toothpaste list is recognised and only matched with mouth care', () => {
+  const all = [...products, ...unpack(load('obf.json'))];
+  const list = parseTyped('Aqua, Sorbitol, Hydrated Silica, Glycerin, Sodium Lauryl Sulfate, Aroma, Cellulose Gum, Sodium Fluoride, Sodium Saccharin, CI 77891', makeDictionary([...load('inci.json'), 'Sodium Fluoride', 'Sodium Saccharin', 'Hydrated Silica'])).map((x) => x.name);
+  assert.equal(guessType(list, all), 'oral');
+  assert.ok(rank(list, all, { type: 'oral' }).every((r) => r.product.type === 'oral'));
 });

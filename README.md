@@ -1,6 +1,6 @@
 # Genero
 
-Photograph the ingredients on a skincare box and get the cheaper product with the closest formula.
+Send a photo of the ingredients on a skincare box and find the closest formula at a lower cost.
 
 It is a static site with no server, build step or API key, so it runs on GitHub Pages. Photos are read in the browser and never uploaded.
 
@@ -13,7 +13,7 @@ In this repository, open **Settings > Pages**, choose **Deploy from a branch**, 
 1. `js/image.js` finds the small print in the photo, straightens it and evens out the light.
 2. `js/ocr.js` reads the text with [Tesseract.js](https://github.com/naptha/tesseract.js), stored in `vendor/`.
 3. `js/parse.js` cuts out the ingredient list and corrects misread names against `data/inci.json`.
-4. `js/match.js` names the product if it knows it, then scores every budget product.
+4. `js/match.js` names the product if it knows it, then scores every product that is not from a premium brand.
 
 The score is 65% "how much of your formula does this product cover" and 35% "how much of this product is in yours". Ingredients early in the list count more, key active ingredients count most, and water, preservatives and thickeners count little. Related ingredients (two different peptides, two forms of vitamin E) earn partial credit.
 
@@ -24,11 +24,11 @@ Add two lines to `tools/products.txt` (details, then ingredients in label order)
 ## Refresh the Open Beauty Facts products
 
 ```
-node tools/fetch-obf.mjs /tmp/obf    # about 15 minutes, paced to respect the site's limits
-node tools/import-obf.mjs /tmp/obf   # writes data/obf.json
+curl -o /tmp/obf.csv.gz https://openfoodfacts-ds.s3.eu-west-3.amazonaws.com/en.openbeautyfacts.org.products.csv.gz
+node tools/import-obf.mjs /tmp/obf.csv.gz   # about a minute, writes data/obf.json
 ```
 
-Which brands are included, and which count as cheaper, is set at the top of `tools/import-obf.mjs`. These entries have no price.
+The importer keeps an entry only if it has a brand, a recognisable product type and at least 8 ingredients, 80% of which it can read. It drops near-identical formulas from the same brand. The lists at the top of `tools/import-obf.mjs` say which brands count as cheaper or premium. Brands on neither list can still be suggested, and the page says their price level is unchecked. These entries have no price.
 
 ## Run and test
 
