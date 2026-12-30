@@ -151,7 +151,7 @@ async function show(items, labelText = '', chosen = null, stay = false) {
   const lookup = [clues.brand, type && TYPE[type], ...names.filter((n) => !/^(water|glycerin)$/i.test(n)).slice(-4).map((n) => `"${n}"`)].filter(Boolean).join(' ');
 
   const yours = el('div', { cls: 'yours' },
-    el('h2', {}, title), el('p', {}, intro, ' ', mine?.url ? out(mine.url, `See it at ${mine.store}`) : !mine && out(web(lookup), 'Search the web for it')),
+    el('h2', {}, title), el('p', {}, intro, ' ', mine?.url ? out(mine.url, `See it at ${mine.store}`) : mine ? out(shop(short(mine)), 'Check its price') : out(web(lookup), 'Search the web for it')),
     el('details', { open: doubts > names.length * 0.25 },
       el('summary', {}, `${names.length} ingredients${doubts ? `, ${doubts} to check` : ''}`),
       doubts ? el('p', { cls: 'fine' }, 'Underlined names were hard to read. Fix any that are wrong.') : null,
@@ -162,10 +162,10 @@ async function show(items, labelText = '', chosen = null, stay = false) {
   const why = [...new Set(best?.missing.filter((r) => r.kind === 'active').map((r) => r.name) ?? [])];
   const hunt = shop(`${type ? TYPE[type] : 'skincare'} ${names.filter((n) => best?.sourceRows.find((r) => r.name === n)?.kind === 'active').slice(0, 4).join(' ')}`);
   const note = !best ? el('div', { cls: 'note' }, el('p', {}, `No ${type ? TYPE[type] : 'product'} in the list is confirmed ${without.map((w) => NEED[w].toLowerCase()).join(' and ')}. Turn a switch off to see more.`)) : !strong && el('div', { cls: 'note' }, el('p', {}, 'None of the products in the list is a real match for this formula. The nearest ones are below, but they share little beyond the basics', why.length ? `, and the first lacks ${why.slice(0, 3).join(', ')}` : '', '. ', out(hunt, 'Search shops for its key ingredients')));
-  const cheapAlready = mine?.budget && el('div', { cls: 'note' }, el('p', {}, `This is already a budget product${mine.price ? ` at ${money(mine.price)}` : ''}, so a cheaper match may not exist.`));
+  const cheapAlready = mine?.budget && el('div', { cls: 'note' }, el('p', {}, `This is already from a brand we count as budget${mine.price ? `, at ${money(mine.price)}` : ''}, so a cheaper match may not exist.`));
 
   const need = el('fieldset', { cls: 'need' }, el('legend', {}, 'Only show matches that are'), switches());
-  $('results').replaceChildren(yours, el('h2', {}, !strong ? 'Nearest formulas' : ranked.every((r) => r.product.budget) ? 'Closest formulas from cheaper brands' : 'Closest formulas'), need, cheapAlready || '', note || '',
+  $('results').replaceChildren(yours, el('h2', {}, strong ? 'Closest formulas' : 'Nearest formulas'), need, cheapAlready || '', note || '',
     ...ranked.map((r, i) => card(r, mine, i === 0 && strong, type)));
   $('results').hidden = false;
   if (stay) return;
@@ -205,7 +205,7 @@ function card(r, mine, best, type) {
         without.length ? el('p', { cls: 'free' }, `Lists no ${without.map((w) => MEANS[w]).join(' or ')}`) : null,
         p.price ? el('p', { cls: 'fine' }, `Checked ${month(p.checked)}`) : null,
         p.from ? el('p', { cls: 'fine' }, `${p.from === 'fda' ? 'From the US label filed with the FDA.' : `Listed by shoppers on Open Beauty Facts, so check the box.${p.us ? '' : ' It may not be sold in the US.'}`}${p.budget === null ? ' We have not checked whether this brand costs less.' : ''}`) : null),
-      el('p', { cls: 'actions' }, p.url ? out(p.url, `See it at ${p.store}`, best ? 'btn main' : 'btn') : null, out(shop(short(p)), p.url ? 'Compare shops' : 'Find it in shops', 'btn')),
+      el('p', { cls: 'actions' }, p.url ? out(p.url, `See it at ${p.store}`, best ? 'btn main' : 'btn') : null, out(shop(short(p)), 'Check price', best && !p.url ? 'btn main' : 'btn')),
       el('dl', { cls: 'facts' },
         key.length ? fact('Shares these key ingredients', listed(key)) : null,
         near.length ? fact('Has a related ingredient, not the same one', near.slice(0, 4).map((x) => `${x.via} instead of ${x.name}`).join('; ')) : null,
