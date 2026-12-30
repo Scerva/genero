@@ -19,7 +19,7 @@ The score is 65% "how much of your formula does this product cover" and 35% "how
 
 ## Add a product
 
-Add two lines to `tools/products.txt` (details, then ingredients in label order) and run `npm run data`. Only add lists from labels you hold or from sources whose terms allow it. Many shops and brands ban automated collection. Products marked `budget` can be suggested. Products marked `premium` are only used to name what was photographed.
+Add two lines to `tools/products.txt` (details, then ingredients in label order) and run `npm run data`. Some hand-kept entries were collected from shop and brand pages, and many of those sites ban automated collection in their terms, so a site may ask for its entries to be removed. Products marked `budget` can be suggested. Products marked `premium` are only used to name what was photographed.
 
 ## Refresh the Open Beauty Facts products
 
