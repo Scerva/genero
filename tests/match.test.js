@@ -62,3 +62,15 @@ test('every product has a usable list and https links', () => {
     for (const u of [p.url, p.source]) assert.ok(!u || u === 'label photo' || u.startsWith('https://'), p.id);
   }
 });
+
+test('imported products are complete, unique and typed', () => {
+  const { products: more, license } = load('obf.json');
+  assert.match(license, /Open Database License/);
+  assert.equal(new Set([...products, ...more].map((p) => p.id)).size, products.length + more.length);
+  for (const p of more) assert.ok(p.name && p.brand && p.type && p.ingredients.length >= 8, p.id);
+});
+test('a face product is never swapped for a cleanser, sunscreen or body cream', () => {
+  const all = [...products, ...load('obf.json').products];
+  const list = products.find((p) => p.id === 'biossance-algae-eye').ingredients;
+  for (const type of ['eye', null]) assert.ok(rank(list, all, { type }).every((r) => ['eye', 'moisturizer', 'serum'].includes(r.product.type)));
+});

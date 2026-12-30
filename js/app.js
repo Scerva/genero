@@ -11,15 +11,17 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 const get = (f) => fetch(new URL(`../data/${f}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
-const data = Promise.all([get('products.json'), get('inci.json')]).then(([products, names]) => {
-  $('about').textContent = `Compares against ${products.filter((p) => p.budget).length} budget and store-brand products.`;
-  return { products, dict: makeDictionary(names) };
+const data = Promise.all([get('products.json'), get('obf.json'), get('inci.json')]).then(([checked, obf, names]) => {
+  const more = obf.products.map((p) => ({ ...p, price: null, ml: null, url: null, community: true, source: `https://world.openbeautyfacts.org/product/${p.id.slice(4)}` }));
+  const products = [...checked, ...more];
+  $('about').replaceChildren(`Compares against ${products.filter((p) => p.budget).length} products from cheaper brands and can name ${products.length}. Some entries come from `, out('https://world.openbeautyfacts.org', 'Open Beauty Facts'), ', a public database anyone can edit, under the ', out('https://opendatacommons.org/licenses/odbl/1-0/', 'Open Database License'), '.');
+  return { products, dict: makeDictionary([...names, ...obf.names]) };
 });
 data.catch(() => { $('about').textContent = 'The product list did not load. Refresh the page to try again.'; });
 
 const money = (n) => `$${n.toFixed(2).replace(/\.00$/, '')}`;
 const month = (s) => new Date(`${s}-15`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-const TYPE = { eye: 'eye cream', moisturizer: 'moisturizer', serum: 'serum', cleanser: 'cleanser', sunscreen: 'sunscreen' };
+const TYPE = { body: 'hand or body cream', eye: 'eye cream', moisturizer: 'moisturizer', serum: 'serum', cleanser: 'cleanser', sunscreen: 'sunscreen' };
 const shop = (q) => `https://www.google.com/search?udm=28&q=${encodeURIComponent(q)}`;
 const web = (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
 const out = (href, text, cls) => el('a', { href, cls, target: '_blank', rel: 'noopener noreferrer' }, text);
@@ -139,7 +141,7 @@ async function show(items, labelText = '') {
   const note = !strong && el('div', { cls: 'note' }, el('p', {}, 'None of the products in the list is a real match for this formula. The nearest ones are below, but they share little beyond the basics', why.length ? `, and the first lacks ${why.slice(0, 3).join(', ')}` : '', '. ', out(hunt, 'Search shops for its key ingredients')));
   const cheapAlready = mine?.budget && el('div', { cls: 'note' }, el('p', {}, `This is already a budget product${mine.price ? ` at ${money(mine.price)}` : ''}, so a cheaper match may not exist.`));
 
-  $('results').replaceChildren(yours, el('h2', {}, strong ? 'Closest cheaper formulas' : 'Nearest formulas'), cheapAlready || '', note || '',
+  $('results').replaceChildren(yours, el('h2', {}, strong ? 'Closest formulas from cheaper brands' : 'Nearest formulas'), cheapAlready || '', note || '',
     ...ranked.map((r, i) => card(r, mine, i === 0 && strong, type)));
   $('results').hidden = false;
   $('results').focus({ preventScroll: true });
@@ -175,7 +177,8 @@ function card(r, mine, best, type) {
       el('div', {}, el('p', { cls: 'brand' }, p.brand), el('h3', {}, p.name),
         type && p.type !== type ? el('p', {}, `This is a ${TYPE[p.type]}, not ${type === 'eye' ? 'an' : 'a'} ${TYPE[type]}.`) : null),
       el('div', {}, el('p', { cls: 'cost' }, p.price ? `${money(p.price)}${p.ml ? ` for ${p.ml} ml` : ''} ` : 'Price not checked', saving && el('span', { cls: 'save' }, saving)),
-        p.price ? el('p', { cls: 'fine' }, `Checked ${month(p.checked)}`) : null),
+        p.price ? el('p', { cls: 'fine' }, `Checked ${month(p.checked)}`) : null,
+        p.community ? el('p', { cls: 'fine' }, `Listed by shoppers on Open Beauty Facts, so check the box.${p.us ? '' : ' It may not be sold in the US.'}`) : null),
       el('p', { cls: 'actions' }, p.url ? out(p.url, `See it at ${p.store}`, best ? 'btn main' : 'btn') : null, out(shop(short(p)), p.url ? 'Compare shops' : 'Find it in shops', 'btn')),
       el('dl', { cls: 'facts' },
         key.length ? fact('Shares these key ingredients', listed(key)) : null,

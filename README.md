@@ -21,6 +21,15 @@ The score is 65% "how much of your formula does this product cover" and 35% "how
 
 Add two lines to `tools/products.txt` (details, then ingredients in label order) and run `npm run data`. Products marked `budget` can be suggested. Products marked `premium` are only used to name what was photographed.
 
+## Refresh the Open Beauty Facts products
+
+```
+node tools/fetch-obf.mjs /tmp/obf    # about 15 minutes, paced to respect the site's limits
+node tools/import-obf.mjs /tmp/obf   # writes data/obf.json
+```
+
+Which brands are included, and which count as cheaper, is set at the top of `tools/import-obf.mjs`. These entries have no price.
+
 ## Run and test
 
 ```
@@ -29,5 +38,7 @@ npm test
 ```
 
 ## Sources
+
+`data/obf.json` is derived from [Open Beauty Facts](https://world.openbeautyfacts.org) and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Ingredient lists come from brand and store pages, SkinSort, and label photos. Each product's source is in `data/products.json`. Most ingredient names come from [behoss/skincare-ingredients](https://github.com/behoss/skincare-ingredients) (MIT, Copyright (c) 2026 Bez). Licenses for Tesseract.js and the Jost font are in `vendor/`.

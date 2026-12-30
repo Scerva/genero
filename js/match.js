@@ -105,6 +105,7 @@ const TYPES = [
   ['eye', /eye\s?(cream|gel|serum)|augencreme|contorno occhi|crema (de|para) ojos|cr[eè]me? pour les yeux|crema occhi/i],
   ['sunscreen', /\bspf\s?\d|sunscreen/i],
   ['cleanser', /cleanser|face wash|nettoyant/i],
+  ['body', /\b(hand|body|foot) (cream|lotion|butter|balm)/i],
   ['serum', /\bs[eé]rum\b/i],
   ['moisturizer', /moistur|hydratante|\blotion\b/i],
 ];
@@ -126,13 +127,15 @@ export function identify(ingredients, clues, products) {
 
 export const unitPrice = (p) => (p?.price && p?.ml ? p.price / p.ml : null);
 
+const APART = new Set(['sunscreen', 'cleanser', 'body']);
 export function rank(ingredients, products, { type = null, exclude = null } = {}) {
   return products
     .filter((p) => p.budget && p.id !== exclude)
-    .filter((p) => (p.type === 'sunscreen') === (type === 'sunscreen') || (!type && p.type !== 'sunscreen'))
+    // Sunscreen, face wash and body cream are different jobs: never swap them for something else.
+    .filter((p) => p.type === type || !(APART.has(p.type) || APART.has(type)))
     .map((product) => {
       const c = compare(ingredients, product.ingredients);
-      return { product, ...c, order: c.score * (type && product.type !== type ? 0.85 : 1) };
+      return { product, ...c, order: c.score * (type && product.type !== type ? 0.85 : 1) * (product.us === false ? 0.93 : 1) };
     })
     .sort((a, b) => b.order - a.order);
 }
